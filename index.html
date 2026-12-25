@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Merry Christmas · Last Christmas</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg0: #04081a;
+    --bg1: #0a1838;
+    --bg2: #060d22;
+    --accent: #eaf4ff;
+    --script: #f4f9ff;
+  }
+
+  body[data-palette="gold"] {
+    --bg0: #120a04; --bg1: #241505; --bg2: #0d0803;
+    --accent: #ffd76a; --script: #ffe9b8;
+  }
+  body[data-palette="red"] {
+    --bg0: #160608; --bg1: #2a0d12; --bg2: #0c0406;
+    --accent: #ff8a8a; --script: #ffe6d8;
+  }
+  body[data-palette="aurora"] {
+    --bg0: #070618; --bg1: #120f33; --bg2: #08061f;
+    --accent: #c9b8ff; --script: #eef2ff;
+  }
+
+  html {
+    height: 100%;
+    background: #04081a;
+  }
+  body {
+    height: 100%;
+    overflow: hidden;
+    font-family: Georgia, "Times New Roman", serif;
+    background: radial-gradient(ellipse at 50% 36%, var(--bg1) 0%, var(--bg0) 56%, var(--bg2) 100%);
+    transition: background .8s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Full-screen scene canvas (stars, snow, particle tree, meteors) */
+  #scene {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    display: block;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+
+  /* Tree is drawn on the canvas inside this layout zone */
+  .tree-zone {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+  }
+
+  /* ---------- Bottom caption + controls (portrait) ---------- */
+  .bottom {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 16px calc(14px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(3, 6, 16, .72) 0%, rgba(3, 6, 16, .34) 55%, rgba(3, 6, 16, 0) 100%);
+  }
+
+  .caption { width: 100%; max-width: 100%; text-align: center; }
+  .script {
+    font-family: "Brush Script MT", "Segoe Script", "Snell Roundhand", "Apple Chancery", "Lucida Handwriting", cursive;
+    font-size: clamp(28px, 8.6vw, 62px);
+    line-height: 1.05;
+    max-width: 100%;
+    font-weight: 400;
+    letter-spacing: 1px;
+    color: var(--script);
+    text-shadow: 0 0 12px rgba(180, 210, 255, .85), 0 0 34px rgba(140, 180, 255, .5);
+  }
+  .script::before, .script::after {
+    content: "\2726";
+    font-size: .42em;
+    vertical-align: middle;
+    margin: 0 .34em;
+    color: var(--accent);
+    opacity: .85;
+    text-shadow: 0 0 10px var(--accent);
+  }
+  .sub {
+    margin-top: 5px;
+    font-size: clamp(11px, 2.2vmin, 14px);
+    letter-spacing: 3px;
+    color: rgba(220, 232, 255, .74);
+  }
+
+  .controls {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 8px 10px;
+  }
+
+  .palette-group {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 2px;
+    max-width: 100%;
+    padding: 4px 7px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .05);
+    border: 1px solid rgba(200, 220, 255, .16);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    background: transparent;
+    color: rgba(230, 240, 255, .78);
+    font-family: inherit;
+    font-size: 12px;
+    letter-spacing: .5px;
+    padding: 5px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+  }
+  .swatch .dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--c1), var(--c2));
+    box-shadow: 0 0 8px var(--c1);
+  }
+  .swatch:hover { color: #fff; }
+  .swatch.active { background: rgba(255, 255, 255, .15); color: #fff; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 9px 17px;
+    font-size: 13px;
+    letter-spacing: 1.2px;
+    font-family: inherit;
+    color: #eaf2ff;
+    background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(200, 222, 255, .30);
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+    line-height: 1.2;
+    white-space: nowrap;
+    max-width: 100%;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: all .25s ease;
+  }
+  .btn:hover {
+    background: rgba(255, 255, 255, .16);
+    border-color: rgba(220, 235, 255, .6);
+    box-shadow: 0 0 20px rgba(170, 205, 255, .32);
+    transform: translateY(-1px);
+  }
+  .btn svg { width: 14px; height: 14px; flex: 0 0 auto; }
+  .btn.primary {
+    color: #fff;
+    border-color: rgba(220, 235, 255, .55);
+    background: rgba(180, 210, 255, .14);
+  }
+
+  .platforms {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+  .platforms a {
+    color: #cdd8f5;
+    text-decoration: none;
+    border-bottom: 1px solid rgba(205, 216, 245, .35);
+    padding-bottom: 1px;
+    transition: color .2s ease, border-color .2s ease;
+  }
+  .platforms a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+  .platforms .dot { color: rgba(205, 216, 245, .4); }
+
+  .hint {
+    width: 100%;
+    max-width: 100%;
+    font-size: 11.5px;
+    color: rgba(210, 225, 255, .55);
+    letter-spacing: 1.2px;
+    text-align: center;
+  }
+
+  /* ---------- Landscape phone: controls move to the left ---------- */
+  @media (orientation: landscape) and (max-height: 620px) {
+    .app { flex-direction: row-reverse; }
+    .tree-zone { flex: 1 1 auto; }
+    .bottom {
+      flex: 0 0 236px;
+      width: 236px;
+      height: 100%;
+      justify-content: center;
+      align-items: stretch;
+      gap: 11px;
+      padding: 14px 14px 12px;
+      overflow-y: auto;
+      background: linear-gradient(to right, rgba(3, 6, 16, .82) 0%, rgba(3, 6, 16, .38) 62%, rgba(3, 6, 16, 0) 100%);
+      scrollbar-width: none;
+    }
+    .bottom::-webkit-scrollbar { display: none; }
+    .caption { text-align: left; }
+    .script { font-size: clamp(26px, 5.4vh, 40px); }
+    .script::before, .script::after { display: none; }
+    .sub { text-align: left; letter-spacing: 2px; }
+    .controls { flex-direction: column; align-items: stretch; }
+    .palette-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      width: 100%;
+    }
+    .swatch { justify-content: center; }
+    .btn { width: 100%; }
+    .platforms { flex-direction: column; align-items: flex-start; gap: 6px; }
+    .hint { text-align: left; }
+  }
+
+  @media (max-height: 700px) and (orientation: portrait) {
+    .bottom { gap: 7px; padding-top: 4px; }
+    .script { font-size: clamp(28px, 7.4vmin, 46px); }
+    .btn { padding: 7px 14px; font-size: 12px; }
+    .sub { margin-top: 3px; }
+  }
+
+  @media (max-width: 430px) and (orientation: portrait) {
+    .bottom { gap: 8px; padding-left: 12px; padding-right: 12px; }
+    .script { font-size: clamp(27px, 9vw, 40px); letter-spacing: .5px; }
+    .sub { font-size: 10.5px; letter-spacing: 2px; padding: 0 6px; }
+    .controls { gap: 7px 8px; }
+    .palette-group { padding: 3px 6px; gap: 1px; }
+    .swatch { font-size: 11.5px; padding: 5px 7px; gap: 5px; }
+    .btn { padding: 9px 14px; font-size: 12.5px; letter-spacing: .8px; }
+    .platforms { font-size: 11.5px; gap: 8px; }
+    .hint { font-size: 10.5px; letter-spacing: .8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body data-palette="silver">
+
+<canvas id="scene"></canvas>
+<audio id="backgroundMusic" src="last-christmas.mp3" autoplay loop preload="auto" playsinline></audio>
+
+<div class="app">
+  <div class="tree-zone" id="treeZone"></div>
+
+  <div class="bottom">
+    <div class="caption">
+      <h1 class="script">merry christmas</h1>
+      <p class="sub">May warmth and joy be with you always</p>
+    </div>
+
+    <div class="controls">
+      <div class="palette-group" role="group" aria-label="Color theme">
+        <button class="swatch active" type="button" data-palette="silver" style="--c1:#ffffff;--c2:#9fc6ff"><span class="dot"></span>Silver</button>
+        <button class="swatch" type="button" data-palette="gold" style="--c1:#ffe6a8;--c2:#ffb84d"><span class="dot"></span>Gold</button>
+        <button class="swatch" type="button" data-palette="red" style="--c1:#ff8a8a;--c2:#ffd76a"><span class="dot"></span>Red</button>
+        <button class="swatch" type="button" data-palette="aurora" style="--c1:#bfe9ff;--c2:#c9b8ff"><span class="dot"></span>Aurora</button>
+      </div>
+
+      <button class="btn" id="replayBtn" type="button">&#8635; Replay</button>
+
+      <button class="btn" id="meteorBtn" type="button" aria-label="Meteor shower">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4.5 19.5L15 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M15.5 8.5l-1.6-4.6 4.6 1.6 4.6-1.6-1.6 4.6 1.6 4.6-4.6-1.6-4.6 1.6 1.6-4.6z" fill="currentColor"/>
+        </svg>
+        Meteor shower
+      </button>
+
+    </div>
+
+    <div class="platforms">
+      <a href="https://wham.lnk.to/lastchristmasplaylist" target="_blank" rel="noopener noreferrer">Official YouTube Video</a>
+      <span class="dot">&middot;</span>
+      <a href="http://y.qq.com/n/ryqq_v2/songDetail/004Sxg330gHxQx" target="_blank" rel="noopener noreferrer">QQ Music</a>
+    </div>
+
+    <p class="hint">Tap the tree for a sparkle &middot; tap the meteor for a galaxy shower &#10022;</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var backgroundMusic = document.getElementById("backgroundMusic");
+  function startBackgroundMusic() {
+    if (!backgroundMusic) return;
+    backgroundMusic.volume = 0.72;
+    var playAttempt = backgroundMusic.play();
+    if (playAttempt && typeof playAttempt.catch === "function") {
+      playAttempt.catch(function () {});
+    }
+  }
+  startBackgroundMusic();
+  document.addEventListener("pointerdown", startBackgroundMusic, { once: true });
+  document.addEventListener("keydown", startBackgroundMusic, { once: true });
+
+  var TAU = Math.PI * 2;
+  var GROW_MS = 11000;      // star climbs from base to tip in ~11s
+  var SPIN_SPEED = 0.10;    // radians / second after it finishes
+
+  /* ---------------- Color themes ---------------- */
+  var PALETTES = {
+    silver: {
+      particle: ["#ffffff", "#dcecff", "#a9ccff"],
+      spiral: "#eaf4ff", glow: "#bfe0ff", ring: "#cfe4ff",
+      accent: "#eaf4ff", halo: "rgba(150,190,255,.34)"
+    },
+    gold: {
+      particle: ["#fff3d0", "#ffd98a", "#ffb84d"],
+      spiral: "#ffe6a8", glow: "#ffcf6e", ring: "#f0c878",
+      accent: "#ffd76a", halo: "rgba(255,200,100,.30)"
+    },
+    red: {
+      particle: ["#fff1e6", "#ffb3b3", "#ffd76a"],
+      spiral: "#ffd9a0", glow: "#ff8a8a", ring: "#e8a0a0",
+      accent: "#ff8a8a", halo: "rgba(255,120,120,.28)"
+    },
+    aurora: {
+      particle: ["#eaf6ff", "#bfe9ff", "#d9c6ff"],
+      spiral: "#d6ecff", glow: "#9fd8ff", ring: "#c3b6ff",
+      accent: "#c9b8ff", halo: "rgba(160,180,255,.32)"
+    }
+  };
+  var current = PALETTES.silver;
+
+  /* ---------------- DOM / canvas ---------------- */
+  var canvas = document.getElementById("scene");
+  var ctx = canvas.getContext("2d");
+  var treeZone = document.getElementById("treeZone");
+  var W = 0, H = 0, DPR = Math.min(window.devicePixelRatio || 1, 2);
+  var layout = { cx: 0, baseY: 0, topY: 0, H: 0, R: 0 };
+
+  var stars = [], snow = [], particles = [], groundDots = [], ringDots = [];
+  var meteors = [], bursts = [];
+
+  var params = new URLSearchParams(location.search);
+  var FORCE_DONE = params.get("done") === "1";
+  var REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var startTs = performance.now();
+  var progress = FORCE_DONE || REDUCED ? 1 : 0;
+  var done = progress >= 1;
+  var doneAt = done ? performance.now() : 0;
+  var spin = 0;
+  var pulse = 0;
+  var last = performance.now();
+
+  /* ---------------- Layout ---------------- */
+  function computeLayout() {
+    var zr = treeZone.getBoundingClientRect();
+    var cx = zr.left + zr.width / 2;
+    var topPad = 40;                 // room for the top starburst + halo
+    var H = Math.min(zr.height - topPad - 8, zr.width * 1.12);
+    var R = H * 0.33;
+    var baseY = zr.bottom;
+    // Iterate so the ground rings fit below and the tip stays below the top edge.
+    for (var it = 0; it < 5; it++) {
+      var groundSpace = R * 0.22 + 8;
+      baseY = zr.bottom - groundSpace;
+      var topY = baseY - H;
+      if (topY >= zr.top + topPad) break;
+      H = baseY - (zr.top + topPad);
+      R = H * 0.33;
+    }
+    layout = { cx: cx, baseY: baseY, topY: baseY - H, H: H, R: R };
+  }
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    computeLayout();
+    initStars();
+    initSnow();
+  }
+
+  /* ---------------- Background data ---------------- */
+  function initStars() {
+    stars = [];
+    var n = Math.max(80, Math.min(200, Math.round(W * H / 11000)));
+    for (var i = 0; i < n; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.82,
+        r: 0.4 + Math.random() * 1.2,
+        ph: Math.random() * TAU,
+        sp: 0.4 + Math.random() * 1.3
+      });
+    }
+  }
+
+  function initSnow() {
+    snow = [];
+    var n = Math.max(40, Math.min(110, Math.round(W * H / 14000)));
+    for (var i = 0; i < n; i++) {
+      snow.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 0.7 + Math.random() * 1.7,
+        sp: 0.25 + Math.random() * 0.7,
+        drift: 0.2 + Math.random() * 0.6,
+        ph: Math.random() * TAU,
+        alpha: 0.22 + Math.random() * 0.4
+      });
+    }
+  }
+
+  /* ---------------- Tree particle cloud (normalized coords) ---------------- */
+  function initTree() {
+    particles = [];
+    var n = Math.max(1800, Math.min(3400, Math.round(W * H / 520)));
+    for (var i = 0; i < n; i++) {
+      // t: 0 base -> 1 tip ; rf: radius factor inside the cone ; a: angle
+      var t = Math.pow(Math.random(), 0.92);
+      var rf = 0.18 + Math.pow(Math.random(), 0.55) * 0.82;
+      particles.push({
+        t: t,
+        rf: rf,
+        a: Math.random() * TAU,
+        s: 0.5 + Math.random() * 1.7,
+        ph: Math.random() * TAU,
+        sp: 0.6 + Math.random() * 1.8,
+        tone: Math.floor(Math.random() * 3),
+        spark: Math.random() < 0.045
+      });
+    }
+
+    groundDots = [];
+    for (var g = 0; g < 260; g++) {
+      groundDots.push({
+        gx: (Math.random() * 2 - 1) * 1.75,
+        gy: (Math.random() * 2 - 1) * 0.16 + 0.02,
+        s: 0.5 + Math.random() * 1.3,
+        ph: Math.random() * TAU,
+        sp: 0.5 + Math.random() * 1.4
+      });
+    }
+
+    ringDots = [];
+    var ringRx = [1.18, 1.40, 1.62];
+    for (var k = 0; k < 3; k++) {
+      for (var j = 0; j < 18; j++) {
+        ringDots.push({
+          ring: k,
+          rx: ringRx[k],
+          ang: Math.random() * TAU,
+          spd: 0.12 + k * 0.05
+        });
+      }
+    }
+  }
+
+  /* ---------------- Spiral geometry ---------------- */
+  function spiralPoint(s, rot, turns, rScale) {
+    var theta = s * turns * TAU + rot;
+    var r = layout.R * (1 - s) * rScale;
+    return {
+      x: layout.cx + r * Math.cos(theta),
+      y: layout.baseY - s * layout.H,
+      z: r * Math.sin(theta)
+    };
+  }
+
+  /* ---------------- Meteors & bursts ---------------- */
+  function shower() {
+    for (var i = 0; i < 14; i++) {
+      var dir = Math.random() < 0.5 ? -1 : 1;
+      meteors.push({
+        x: W * (0.05 + Math.random() * 0.9),
+        y: -30 - Math.random() * 60,
+        vx: dir * (2.0 + Math.random() * 2.4),
+        vy: 6.0 + Math.random() * 3.6,
+        len: 70 + Math.random() * 90,
+        w: 1.1 + Math.random() * 1.3,
+        life: 1,
+        decay: 0.005 + Math.random() * 0.004,
+        delay: Math.random() * 1.6
+      });
+    }
+  }
+
+  function burst(x, y) {
+    var cols = current.particle;
+    for (var i = 0; i < 40; i++) {
+      var ang = Math.random() * TAU;
+      var sp = 1.2 + Math.random() * 4.2;
+      bursts.push({
+        x: x, y: y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp - 1.1,
+        life: 1,
+        decay: 0.012 + Math.random() * 0.018,
+        size: 1.6 + Math.random() * 3,
+        color: cols[Math.floor(Math.random() * cols.length)]
+      });
+    }
+    pulse = 1;
+  }
+
+  /* ---------------- Drawing ---------------- */
+  function drawBackground(now, dt) {
+    // stars
+    for (var i = 0; i < stars.length; i++) {
+      var st = stars[i];
+      var a = 0.22 + 0.55 * (0.5 + 0.5 * Math.sin(now / 1000 * st.sp + st.ph));
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "#dfe8ff";
+      ctx.beginPath();
+      ctx.arc(st.x, st.y, st.r, 0, TAU);
+      ctx.fill();
+    }
+    // snow
+    ctx.globalAlpha = 1;
+    for (var j = 0; j < snow.length; j++) {
+      var f = snow[j];
+      if (!REDUCED) {
+        f.y += f.sp * dt;
+        f.x += Math.sin(now / 1600 + f.ph) * f.drift * 0.3 * dt;
+        if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; }
+        if (f.x > W + 6) f.x = -6;
+        if (f.x < -6) f.x = W + 6;
+      }
+      ctx.globalAlpha = f.alpha;
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawHalo(now) {
+    var a = 0.55 * progress * (0.85 + 0.15 * Math.sin(now / 900));
+    if (a <= 0.01) return;
+    var r = layout.R * 1.05;
+    var g = ctx.createRadialGradient(layout.cx, layout.topY, 0, layout.cx, layout.topY, r);
+    g.addColorStop(0, current.halo);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = a;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(layout.cx, layout.topY, r, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function drawGround(now) {
+    var ringA = Math.max(0, Math.min(1, (progress - 0.10) / 0.32));
+    if (ringA <= 0.01) return;
+    var cy = layout.baseY + layout.R * 0.03;
+    var rxList = [1.18, 1.40, 1.62];
+
+    // elliptical ground rings
+    for (var k = 0; k < 3; k++) {
+      var rx = layout.R * rxList[k];
+      var ry = rx * 0.15;
+      ctx.globalAlpha = 0.34 * ringA * (1 - k * 0.22);
+      ctx.strokeStyle = current.ring;
+      ctx.lineWidth = 1;
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = current.glow;
+      ctx.beginPath();
+      ctx.ellipse(layout.cx, cy, rx, ry, 0, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+
+    // dots travelling along the rings
+    for (var d = 0; d < ringDots.length; d++) {
+      var rd = ringDots[d];
+      var rrx = layout.R * rd.rx;
+      var rry = rrx * 0.15;
+      var th = rd.ang + spin * rd.spd;
+      var x = layout.cx + rrx * Math.cos(th);
+      var y = cy + rry * Math.sin(th);
+      var depth = (Math.sin(th) + 1) / 2;
+      ctx.globalAlpha = 0.25 * ringA * (0.4 + 0.6 * depth);
+      ctx.fillStyle = current.particle[0];
+      ctx.beginPath();
+      ctx.arc(x, y, 1.3, 0, TAU);
+      ctx.fill();
+    }
+
+    // scattered ground particles
+    for (var g = 0; g < groundDots.length; g++) {
+      var gd = groundDots[g];
+      var tw = 0.5 + 0.5 * Math.sin(now / 1000 * gd.sp + gd.ph);
+      ctx.globalAlpha = 0.5 * ringA * tw;
+      ctx.fillStyle = current.particle[g % 3];
+      ctx.beginPath();
+      ctx.arc(layout.cx + gd.gx * layout.R, layout.baseY + gd.gy * layout.R, gd.s, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawTree(now) {
+    for (var i = 0; i < particles.length; i++) {
+      var p = particles[i];
+      if (p.t > progress) continue;
+      var theta = p.a + spin;
+      var r = layout.R * (1 - p.t) * p.rf;
+      var x = layout.cx + r * Math.cos(theta);
+      var z = r * Math.sin(theta);
+      var depth = (z / layout.R + 1) / 2;
+      var sc = 0.6 + 0.4 * depth;
+      var tw = 0.55 + 0.45 * Math.sin(now / 1000 * p.sp + p.ph);
+      var a = (0.30 + 0.70 * depth) * tw;
+      var wave = progress - p.t;
+      if (wave < 0.05) a = Math.min(1, a + 0.35 * (1 - wave / 0.05));
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      ctx.fillStyle = current.particle[p.tone];
+      var py = layout.baseY - p.t * layout.H;
+      ctx.beginPath();
+      ctx.arc(x, py, p.s * sc, 0, TAU);
+      ctx.fill();
+
+      if (p.spark) {
+        var L = p.s * 5.5 * sc;
+        ctx.globalAlpha = a * 0.9;
+        ctx.strokeStyle = current.particle[0];
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(x - L, py);
+        ctx.lineTo(x + L, py);
+        ctx.moveTo(x, py - L);
+        ctx.lineTo(x, py + L);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawSpiral() {
+    if (progress <= 0.001) return;
+    // main bright spiral
+    strokeSpiral(0, progress, 6.1, 0.99, 1.5, 0.9, current.spiral);
+    // inner soft spiral for depth
+    strokeSpiral(0, progress, 6.1, 0.90, 0.8, 0.42, current.glow);
+  }
+
+  function strokeSpiral(s0, s1, turns, rScale, lineW, alpha, color) {
+    var M = 360;
+    ctx.beginPath();
+    for (var i = 0; i <= M; i++) {
+      var s = s0 + (s1 - s0) * i / M;
+      var pt = spiralPoint(s, spin, turns, rScale);
+      if (i === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    }
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = lineW;
+    ctx.lineCap = "round";
+    ctx.shadowBlur = 14;
+    ctx.shadowColor = current.glow;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  function drawStarBurst(x, y, size, now, rot, alpha) {
+    // halo
+    var g = ctx.createRadialGradient(x, y, 0, x, y, size * 7);
+    g.addColorStop(0, current.halo);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, size * 7, 0, TAU);
+    ctx.fill();
+
+    // rays
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = current.glow;
+    for (var k = 0; k < 12; k++) {
+      var ang = k * TAU / 12 + rot * 0.3;
+      var long = (k % 3 === 0) ? 4.4 : 2.7;
+      var len = size * long * (0.9 + 0.1 * Math.sin(now / 500 + k));
+      ctx.strokeStyle = "rgba(255,255,255," + (alpha * (k % 3 === 0 ? 0.95 : 0.6)) + ")";
+      ctx.lineWidth = k % 3 === 0 ? 1.4 : 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+    // core
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, TAU);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  }
+
+  function drawClimber(now) {
+    var pt = spiralPoint(progress, 0, 6.1, 0.99);
+    // short glowing tail along the spiral
+    var s0 = Math.max(0, progress - 0.05);
+    ctx.beginPath();
+    var M = 24;
+    for (var i = 0; i <= M; i++) {
+      var s = s0 + (progress - s0) * i / M;
+      var q = spiralPoint(s, 0, 6.1, 0.99);
+      if (i === 0) ctx.moveTo(q.x, q.y);
+      else ctx.lineTo(q.x, q.y);
+    }
+    ctx.strokeStyle = current.spiral;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.shadowBlur = 16;
+    ctx.shadowColor = current.glow;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+
+    var size = 3.6 + progress * 1.8;
+    drawStarBurst(pt.x, pt.y, size, now, 0, 1);
+  }
+
+  function drawMeteors(dt) {
+    for (var i = meteors.length - 1; i >= 0; i--) {
+      var m = meteors[i];
+      if (m.delay > 0) { m.delay -= dt / 60; continue; }
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.life -= m.decay * dt;
+      if (m.life <= 0 || m.y > H + 140 || m.x < -180 || m.x > W + 180) {
+        meteors.splice(i, 1);
+        continue;
+      }
+      var sp = Math.hypot(m.vx, m.vy) || 1;
+      var tx = m.x - (m.vx / sp) * m.len;
+      var ty = m.y - (m.vy / sp) * m.len;
+      var grad = ctx.createLinearGradient(m.x, m.y, tx, ty);
+      grad.addColorStop(0, "rgba(255,255,255," + (0.95 * m.life) + ")");
+      grad.addColorStop(0.35, "rgba(200,225,255," + (0.5 * m.life) + ")");
+      grad.addColorStop(1, "rgba(200,225,255,0)");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = m.w;
+      ctx.lineCap = "round";
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = "#cfe4ff";
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255,255,255," + m.life + ")";
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.w * 1.1, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  function drawBursts(dt) {
+    for (var i = bursts.length - 1; i >= 0; i--) {
+      var b = bursts[i];
+      b.vy += 0.05 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= b.decay * dt;
+      if (b.life <= 0) { bursts.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, b.life);
+      ctx.fillStyle = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.size * b.life, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---------------- Main loop ---------------- */
+  function frame(now) {
+    var dt = Math.min(2.5, (now - last) / 16.667 || 1);
+    last = now;
+
+    if (!FORCE_DONE && !REDUCED) {
+      if (!done) {
+        progress = Math.min(1, (now - startTs) / GROW_MS);
+        if (progress >= 1) { done = true; doneAt = now; }
+      }
+    } else {
+      progress = 1;
+      done = true;
+    }
+    spin = (done && !REDUCED) ? (now - doneAt) / 1000 * SPIN_SPEED : 0;
+    pulse *= Math.pow(0.9, dt);
+
+    ctx.clearRect(0, 0, W, H);
+    drawBackground(now, dt);
+
+    ctx.save();
+    ctx.translate(layout.cx, layout.baseY);
+    ctx.scale(1 + pulse * 0.03, 1 + pulse * 0.03);
+    ctx.translate(-layout.cx, -layout.baseY);
+
+    drawHalo(now);
+    drawGround(now);
+    drawTree(now);
+    drawSpiral();
+    if (progress < 1) drawClimber(now);
+    else drawStarBurst(layout.cx, layout.topY, 5.6, now, spin, 1);
+
+    ctx.restore();
+
+    drawMeteors(dt);
+    drawBursts(dt);
+
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------------- Interactions ---------------- */
+  function setPalette(key) {
+    if (!PALETTES[key]) key = "silver";
+    current = PALETTES[key];
+    document.body.dataset.palette = key;
+    var btns = document.querySelectorAll(".swatch");
+    for (var i = 0; i < btns.length; i++) {
+      btns[i].classList.toggle("active", btns[i].dataset.palette === key);
+    }
+  }
+
+  function replay() {
+    FORCE_DONE = false;
+    startTs = performance.now();
+    progress = 0;
+    done = false;
+    doneAt = 0;
+    meteors.length = 0;
+    bursts.length = 0;
+    pulse = 0;
+  }
+
+  canvas.addEventListener("pointerdown", function (e) {
+    burst(e.clientX, e.clientY);
+  });
+
+  document.getElementById("replayBtn").addEventListener("click", replay);
+  document.getElementById("meteorBtn").addEventListener("click", shower);
+
+  var swatches = document.querySelectorAll(".swatch");
+  for (var s = 0; s < swatches.length; s++) {
+    swatches[s].addEventListener("click", function () {
+      setPalette(this.dataset.palette);
+    });
+  }
+
+  window.addEventListener("resize", resize);
+  window.addEventListener("load", computeLayout);
+
+  /* ---------------- Boot ---------------- */
+  if (params.get("palette") && PALETTES[params.get("palette")]) {
+    setPalette(params.get("palette"));
+  }
+  resize();
+  initTree();
+  computeLayout();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
